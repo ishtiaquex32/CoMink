@@ -9,7 +9,6 @@ This repository contains the MCT-LTDiag implementation of CoMink for binary clas
 ├── comink_mct_ltdiag.py   # Feature extraction and classification
 ├── requirements.txt      # Python dependencies
 ├── run_experiments.sh    # Five-seed experiment runner
-├── .gitignore            # Excludes local data and generated files
 └── README.md
 ```
 
