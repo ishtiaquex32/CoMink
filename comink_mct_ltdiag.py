@@ -48,7 +48,7 @@ MIN_VOXELS = 27
 STRICT_SUBLEVEL = True
 MC_STEP_SIZE = 2
 
-FILTRATION_MODE = os.environ.get("COMINK_FILTRATION", "superlevel").lower()
+FILTRATION_MODE = os.environ.get("COMINK_FILTRATION", "both").lower()
 FILTRATION_OPTIONS = {
     "both": ("sublevel", "superlevel"),
     "sublevel": ("sublevel",),
