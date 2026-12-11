@@ -1,4 +1,4 @@
-# CoMink: Component-Aware Minkowski Representation
+# CoMink: Component-Aware Minkowski Signatures for 3D Medical Imaging
 
 This repository contains the MCT-LTDiag implementation of CoMink for binary classification of liver tumors using multiphase CT. CoMink combines global and dominant-component morphological descriptors across intensity filtrations. The extracted features are used with an XGBoost classifier.
 
