@@ -261,41 +261,196 @@ def crop_to_active(binary):
     coords = np.nonzero(binary)
     slc = tuple((slice(int(c.min()), int(c.max()) + 1) for c in coords))
     return binary[slc]
-
+    
 
 def minkowski(binary):
     binary = crop_to_active(binary)
+
     if binary is None:
         return np.zeros(4, np.float32)
-    padded = np.pad(binary.astype(np.uint8), 1)
+
     try:
-        v, f, _, _ = marching_cubes(padded, level=0.5, step_size=MC_STEP_SIZE)
+        v, f, _, _ = marching_cubes(
+            np.pad(binary.astype(np.uint8), 1),
+            level=0.5,
+            step_size=MC_STEP_SIZE,
+            allow_degenerate=False,
+            method="lewiner"
+        )
     except Exception:
         return np.zeros(4, np.float32)
+
     tri = v[f]
-    cross = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-    volume = abs(np.sum(tri[:, 0] * np.cross(tri[:, 1], tri[:, 2])) / 6.0)
-    area = np.sum(0.5 * np.linalg.norm(cross, axis=1))
-    edges = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]], axis=0), axis=1)
-    face_ids = np.repeat(np.arange(len(f)), 3)
-    unique_edges, inverse, counts = np.unique(edges, axis=0, return_inverse=True, return_counts=True)
-    chi = len(v) - len(unique_edges) + len(f)
-    normals = cross / np.maximum(np.linalg.norm(cross, axis=1)[:, None], 1e-12)
-    order = np.argsort(inverse, kind='stable')
-    sorted_faces = face_ids[order]
-    starts = np.cumsum(np.r_[0, counts[:-1]])
+
+    cross = np.cross(
+        tri[:, 1] - tri[:, 0],
+        tri[:, 2] - tri[:, 0]
+    )
+
+    norm = np.linalg.norm(
+        cross,
+        axis=1
+    )
+
+    signed_volume = np.sum(
+        tri[:, 0]
+        * np.cross(
+            tri[:, 1],
+            tri[:, 2]
+        )
+    ) / 6.0
+
+    volume = abs(
+        signed_volume
+    )
+
+    area = float(
+        np.sum(
+            0.5 * norm
+        )
+    )
+
+    directed_edges = np.concatenate(
+        [
+            f[:, [0, 1]],
+            f[:, [1, 2]],
+            f[:, [2, 0]]
+        ],
+        axis=0
+    )
+
+    edges = np.sort(
+        directed_edges,
+        axis=1
+    )
+
+    face_ids = np.tile(
+        np.arange(len(f)),
+        3
+    )
+
+    unique_edges, inverse, counts = np.unique(
+        edges,
+        axis=0,
+        return_inverse=True,
+        return_counts=True
+    )
+
+    euler = (
+        len(v)
+        - len(unique_edges)
+        + len(f)
+    )
+
+    normals = cross / np.maximum(
+        norm[:, None],
+        1e-12
+    )
+
+    order = np.argsort(
+        inverse,
+        kind="stable"
+    )
+
+    starts = np.cumsum(
+        np.r_[
+            0,
+            counts[:-1]
+        ]
+    )
+
     valid = counts == 2
-    starts = starts[valid]
-    if len(starts):
-        f1 = sorted_faces[starts]
-        f2 = sorted_faces[starts + 1]
-        angle = np.arccos(np.clip(np.sum(normals[f1] * normals[f2], axis=1), -1, 1))
-        ev = unique_edges[valid]
-        el = np.linalg.norm(v[ev[:, 0]] - v[ev[:, 1]], axis=1)
-        curvature = 0.5 * np.sum(el * (np.pi - angle))
-    else:
-        curvature = 0.0
-    return np.array([volume, area, curvature, chi], np.float32)
+
+    curvature = 0.0
+
+    if np.any(valid):
+        starts = starts[
+            valid
+        ]
+
+        i1 = order[
+            starts
+        ]
+
+        i2 = order[
+            starts + 1
+        ]
+
+        n1 = normals[
+            face_ids[i1]
+        ]
+
+        n2 = normals[
+            face_ids[i2]
+        ]
+
+        ev = directed_edges[
+            i1
+        ]
+
+        edge_vec = (
+            v[ev[:, 1]]
+            - v[ev[:, 0]]
+        )
+
+        edge_len = np.linalg.norm(
+            edge_vec,
+            axis=1
+        )
+
+        tangent = (
+            edge_vec
+            / np.maximum(
+                edge_len[:, None],
+                1e-12
+            )
+        )
+
+        sin_angle = np.sum(
+            np.cross(
+                n1,
+                n2
+            )
+            * tangent,
+            axis=1
+        )
+
+        cos_angle = np.clip(
+            np.sum(
+                n1 * n2,
+                axis=1
+            ),
+            -1.0,
+            1.0
+        )
+
+        signed_angle = np.arctan2(
+            sin_angle,
+            cos_angle
+        )
+
+        if signed_volume != 0:
+            signed_angle *= np.sign(
+                signed_volume
+            )
+
+        curvature = float(
+            0.5
+            * np.sum(
+                edge_len
+                * signed_angle
+            )
+        )
+
+    return np.array(
+        [
+            volume,
+            area,
+            curvature,
+            euler
+        ],
+        np.float32
+    )
 
 
 def top_k_components_cropped(binary):
