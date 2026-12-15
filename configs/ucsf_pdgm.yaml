@@ -1,0 +1,75 @@
+dataset: ucsf_pdgm
+raw_dir: data/raw/UCSF-PDGM-v5
+metadata_csv: data/raw/UCSF-PDGM-metadata_v5.csv
+preprocessed_dir: data/preprocessed/ucsf_pdgm
+results_dir: results/ucsf_pdgm
+
+channels: [T1, T1c, T2, FLAIR]
+spacing_mm: 1.0
+split_seed: 42
+seeds: [39, 42, 43, 44, 51]
+
+preprocessing:
+  prefer_bias_corrected: true
+  clip_percentiles: [0.1, 99.9]
+  z_window: [-3.0, 5.0]
+  tumor_labels: [1, 2, 4]
+  bbox_padding: 2
+
+comink:
+  n_thresholds: 50
+  intensity_range: [0.0, 1.0]
+  use_minmax: false
+  top_k: 2
+  connectivity: 1
+  min_voxels: 27
+  strict_sublevel: true
+  filtrations: [sublevel, superlevel]
+  mc_step_size: 2
+
+tda:
+  n_thresholds: 50
+  min_lifetime_frac: 0.02
+  crop_pad: 1
+
+radiomics:
+  bin_width: 0.05
+  feature_classes: [firstorder, glcm]
+
+xgboost:
+  selector:
+    n_estimators: 500
+    max_depth: 3
+    learning_rate: 0.05
+    subsample: 0.8
+    colsample_bytree: 0.4
+    min_child_weight: 5
+    gamma: 0.1
+    reg_alpha: 0.1
+    reg_lambda: 5.0
+  final:
+    n_estimators: 300
+    max_depth: 3
+    learning_rate: 0.07
+    subsample: 0.8
+    colsample_bytree: 0.4
+    min_child_weight: 5
+    gamma: 0.1
+    reg_alpha: 0.1
+    reg_lambda: 5.0
+  device: cpu
+
+dl:
+  model_shape: [64, 64, 64]
+  tumor_margin_vox: 4
+  batch_size: 4
+  num_workers: 4
+  epochs: 50
+  lr: 1.0e-4
+  weight_decay: 1.0e-5
+  lr_patience: 3
+  early_stop_patience: 10
+
+threshold:
+  min_sensitivity: 0.75
+  min_specificity: 0.75
